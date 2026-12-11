@@ -1,20 +1,21 @@
 version: 0.2
+env:
+  variables:
+    # Pinned tool versions. The SHA256 values come from the official release checksum files.
+    TF_VERSION: "1.17.3"
+    TF_SHA256: "c020da3e2b9e6ab1484119034bfe4233aa2b1669fc10e2455edded020ccd0510"
+    CHECKOV_VERSION: "3.4.14"
 phases:
   install:
     commands:
-    - apt update
-    - apt -y install curl
-    - curl -fsSL https://apt.releases.hashicorp.com/gpg | apt-key add -
-    - apt-add-repository "deb [arch=$(dpkg --print-architecture)] https://apt.releases.hashicorp.com $(lsb_release -cs) main"
-    - apt update
-    - apt -y install terraform=1.2.9
-    - apt -y install software-properties-common
-    - add-apt-repository ppa:deadsnakes/ppa
-    - apt -y install python3.7
-    - apt -y install python3-pip
-    - apt-get install python3.7-distutils -y
-    - python3.7 -m pip install -U checkov
-    - checkov -v
+      # Terraform: pinned version, HTTPS download, SHA256 verified (terraform_${TF_VERSION}_SHA256SUMS)
+      - curl -fsSL --proto '=https' --tlsv1.2 -o /tmp/terraform.zip "https://releases.hashicorp.com/terraform/${TF_VERSION}/terraform_${TF_VERSION}_linux_amd64.zip"
+      - echo "${TF_SHA256}  /tmp/terraform.zip" | sha256sum -c -
+      - unzip -o -q /tmp/terraform.zip terraform -d /usr/local/bin && rm -f /tmp/terraform.zip
+      - terraform version
+      # Checkov: pinned version from PyPI (HTTPS), installed with the image's Python 3
+      - python3 -m pip install --no-cache-dir "checkov==${CHECKOV_VERSION}"
+      - checkov --version
   build:
     commands:
     - "cd ${CODEBUILD_SRC_DIR}/db-dms/db-dms-code/dms/Infra"

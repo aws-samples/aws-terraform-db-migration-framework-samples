@@ -53,6 +53,7 @@ module "codepipeline_iam_role" {
   source_repository_name     = var.source_repo_name
   kms_key_arn                = module.codepipeline_kms.arn
   s3_bucket_arn              = module.s3_artifacts_bucket.arn
+  child_pipeline_names       = [for stage in var.stage_input : stage["PipelineName"] if stage["provider"] == "CodeBuild"]
   tags = {
     Project_Name = var.project_name
     Environment  = var.environment

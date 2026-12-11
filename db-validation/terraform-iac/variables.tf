@@ -19,7 +19,7 @@ variable "builder_compute_type" {
 }
 variable "builder_image" {
   type    = string
-  default = "aws/codebuild/standard:5.0"
+  default = "aws/codebuild/standard:7.0"
 }
 variable "builder_image_pull_credentials_type" {
   type    = string
@@ -80,4 +80,22 @@ variable "source_repo_name" {
 variable "source_repo_branch" {
   description = "Default branch in the Source repo for which CodePipeline needs to be configured"
   type        = string
+}
+
+variable "ssm_parameter_path" {
+  description = "Parameter Store path (without a trailing slash) that holds the project parameters"
+  type        = string
+  default     = "/demo/dbdevops"
+}
+
+variable "setup_kms_key_alias" {
+  description = "Alias name (without the alias/ prefix) of the customer managed KMS key that setup/db-ssm-params creates. It encrypts the SecureString parameters and the database resources."
+  type        = string
+  default     = "aws-encryption-key"
+}
+
+variable "secretsmanager_secret_names" {
+  description = "Names of the Secrets Manager secrets that the pipeline reads (for example, the source database secret). A name that ends with * is used as a prefix."
+  type        = list(string)
+  default     = []
 }

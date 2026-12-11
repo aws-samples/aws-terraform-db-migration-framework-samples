@@ -1,6 +1,6 @@
 locals {
   account_id = data.aws_caller_identity.current.account_id
-  region     = data.aws_region.current.id
+  region     = data.aws_region.current.region
 }
 
 module "codepipeline_kms" {
@@ -29,12 +29,15 @@ module "s3_artifacts_bucket" {
 }
 
 module "codepipeline_iam_role" {
-  source                     = "../../terraform-modules/iam-role"
-  project_name               = var.project_name
-  codepipeline_iam_role_name = var.create_new_role == true ? "${var.project_name}-codepipeline-role" : var.codepipeline_iam_role_name
-  source_repository_name     = var.source_repo_name
-  kms_key_arn                = module.codepipeline_kms.arn
-  s3_bucket_arn              = module.s3_artifacts_bucket.arn
+  source                      = "../../terraform-modules/iam-role"
+  project_name                = var.project_name
+  codepipeline_iam_role_name  = var.create_new_role == true ? "${var.project_name}-codepipeline-role" : var.codepipeline_iam_role_name
+  source_repository_name      = var.source_repo_name
+  kms_key_arn                 = module.codepipeline_kms.arn
+  s3_bucket_arn               = module.s3_artifacts_bucket.arn
+  additional_kms_key_arns     = [data.aws_kms_key.setup.arn]
+  ssm_parameter_path          = var.ssm_parameter_path
+  secretsmanager_secret_names = var.secretsmanager_secret_names
   tags = {
     Project_Name = var.project_name
     Environment  = var.environment
@@ -64,4 +67,9 @@ module "validate" {
     Account_ID   = local.account_id
     Region       = local.region
   }
+}
+
+# Customer managed key created by setup/db-ssm-params
+data "aws_kms_key" "setup" {
+  key_id = "alias/${var.setup_kms_key_alias}"
 }

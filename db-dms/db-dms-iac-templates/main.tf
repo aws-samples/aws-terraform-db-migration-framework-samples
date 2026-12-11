@@ -1,13 +1,12 @@
 terraform {
-  required_version = ">= 1.0.0"
+  required_version = ">= 1.10.0"
 
   required_providers {
     aws = {
       source  = "hashicorp/aws"
-      version = "4.31.0"
+      version = ">= 6.0.0, < 7.0.0"
     }
   }
-
 }
 
 provider "aws" {
@@ -16,7 +15,7 @@ provider "aws" {
 
 #Module for creating a new S3 bucket for storing pipeline artifacts
 module "s3_artifacts_bucket" {
-  source                =  "../../terraform-modules/s3"
+  source                = "../../terraform-modules/s3"
   project_name          = var.project_name
   kms_key_arn           = module.codepipeline_kms.arn
   codepipeline_role_arn = module.codepipeline_iam_role.role_arn
@@ -85,13 +84,18 @@ module "codepipeline_kms" {
 }
 
 module "codepipeline_iam_role" {
-  source                     = "../../terraform-modules/iam-role"
-  project_name               = var.project_name
-  codepipeline_iam_role_name = var.create_new_role == true ? "${var.project_name}-codepipeline-role" : var.codepipeline_iam_role_name
-  source_repository_name     = var.source_repo_name
-  kms_key_arn                = module.codepipeline_kms.arn
-  s3_bucket_arn              = module.s3_artifacts_bucket.arn
-  #backend_s3_bucket_name = var.backend_s3_bucket_name
+  source                      = "../../terraform-modules/iam-role"
+  project_name                = var.project_name
+  codepipeline_iam_role_name  = var.create_new_role == true ? "${var.project_name}-codepipeline-role" : var.codepipeline_iam_role_name
+  source_repository_name      = var.source_repo_name
+  kms_key_arn                 = module.codepipeline_kms.arn
+  s3_bucket_arn               = module.s3_artifacts_bucket.arn
+  additional_kms_key_arns     = [data.aws_kms_key.setup.arn]
+  ssm_parameter_path          = var.ssm_parameter_path
+  secretsmanager_secret_names = var.secretsmanager_secret_names
+  enable_dms                  = true
+  additional_s3_bucket_arns   = var.backend_s3_bucket_name != "" ? ["arn:${data.aws_partition.current.partition}:s3:::${var.backend_s3_bucket_name}"] : []
+  dms_subnet_group_name       = var.dms_subnet_group_name
   tags = {
     Project_Name = var.project_name
     Environment  = var.environment
@@ -122,4 +126,9 @@ module "codepipeline_terraform" {
     Account_ID   = local.account_id
     Region       = local.region
   }
+}
+
+# Customer managed key created by setup/db-ssm-params
+data "aws_kms_key" "setup" {
+  key_id = "alias/${var.setup_kms_key_alias}"
 }

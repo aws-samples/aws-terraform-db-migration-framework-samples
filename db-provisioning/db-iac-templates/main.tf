@@ -1,10 +1,10 @@
 terraform {
-  required_version = ">= 1.0.0"
+  required_version = ">= 1.10.0"
 
   required_providers {
     aws = {
       source  = "hashicorp/aws"
-      version = "4.31.0"
+      version = ">= 6.0.0, < 7.0.0"
     }
   }
 }
@@ -91,6 +91,15 @@ module "codepipeline_iam_role" {
   source_repository_name     = var.source_repo_name
   kms_key_arn                = module.codepipeline_kms.arn
   s3_bucket_arn              = module.s3_artifacts_bucket.arn
+  additional_kms_key_arns    = [data.aws_kms_key.setup.arn]
+  ssm_parameter_path         = var.ssm_parameter_path
+  ssm_writable_parameter_names = [
+    "${var.ssm_parameter_path}/target/db/ssm/host",
+    "${var.ssm_parameter_path}/target/db/ssm/master_secret_arn"
+  ]
+  rds_db_identifier           = var.rds_db_identifier
+  secretsmanager_secret_names = var.secretsmanager_secret_names
+  vpc_id                      = var.target_vpc_id
   tags = {
     Project_Name = var.project_name
     Environment  = var.environment
@@ -121,4 +130,9 @@ module "codepipeline_terraform" {
     Account_ID   = local.account_id
     Region       = local.region
   }
+}
+
+# Customer managed key created by setup/db-ssm-params
+data "aws_kms_key" "setup" {
+  key_id = "alias/${var.setup_kms_key_alias}"
 }

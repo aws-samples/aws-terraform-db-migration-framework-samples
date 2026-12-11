@@ -356,3 +356,15 @@ variable "target_client" {
   type        = string
   description = "value"
 }
+
+variable "rds_monitoring_role_name" {
+  type        = string
+  description = "Name of the Enhanced Monitoring IAM role for the target DB instance"
+  default     = "dbdevops-rds-monitoring-role"
+}
+
+variable "target_db_multi_az" {
+  type        = string
+  description = "Whether the target DB instance is Multi-AZ (true or false)"
+  default     = "true"
+}

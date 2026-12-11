@@ -16,7 +16,7 @@ resource "aws_dms_replication_instance" "rep_inst" {
   replication_instance_id      = "${replace(var.ri_prefix, "_", "-")}-${(count.index) + 1}"
   apply_immediately            = true
   allow_major_version_upgrade  = false
-  auto_minor_version_upgrade   = false
+  auto_minor_version_upgrade   = true
   multi_az                     = var.ri_multi_az
   preferred_maintenance_window = var.ri_preferred_maintenance_window
   publicly_accessible          = var.ri_publicly_accessible
@@ -27,10 +27,10 @@ resource "aws_dms_replication_instance" "rep_inst" {
   allocated_storage            = var.ri_allocated_storage
   vpc_security_group_ids       = var.ri_vpc_security_group_ids
   kms_key_arn                  = data.aws_kms_key.ri_kms_arn.arn
-  tags = merge({ Name = "${var.ri_prefix}-${(count.index) + 1}" }, var.common_tags)
+  tags                         = merge({ Name = "${var.ri_prefix}-${(count.index) + 1}" }, var.common_tags)
   lifecycle { ignore_changes = [availability_zone, replication_instance_id] }
 
-  # checkov:skip=CKV_AWS_222: auto_minor_version_upgrade set to false intentionally
+  # Minor version upgrades are applied in the preferred maintenance window.
 }
 
 data "aws_kms_key" "src_kms_alias" {
@@ -76,7 +76,7 @@ resource "aws_dms_endpoint" "src_db_ep" {
   ssl_mode                    = var.src_ssl_mode
   certificate_arn             = var.create_src_dms_certificate ? aws_dms_certificate.src_certificate[0].certificate_arn : var.src_dms_certificate_arn
   extra_connection_attributes = var.src_extra_connection_attributes
-  tags = merge({ Name = "${var.src_ep_prefix}-src-${var.src_db_engine}" }, var.common_tags)
+  tags                        = merge({ Name = "${var.src_ep_prefix}-src-${var.src_db_engine}" }, var.common_tags)
 }
 
 #--------------------------------------------
@@ -104,7 +104,6 @@ locals {
 }
 
 resource "aws_dms_endpoint" "tgt_db_ep" {
-  # checkov:skip=CKV2_AWS_49: DMS endpoints does not has configured SSL
   endpoint_id                 = "${var.tgt_ep_prefix}-tgt-ep"
   endpoint_type               = "target"
   certificate_arn             = var.create_tgt_dms_certificate ? aws_dms_certificate.tgt_certificate[0].certificate_arn : var.tgt_dms_certificate_arn
@@ -117,4 +116,5 @@ resource "aws_dms_endpoint" "tgt_db_ep" {
   ssl_mode                    = var.tgt_ssl_mode
   kms_key_arn                 = data.aws_kms_key.tgt_kms_alias.arn
   extra_connection_attributes = var.tgt_extra_connection_attributes
+  tags                        = merge({ Name = "${var.tgt_ep_prefix}-tgt-${var.tgt_db_engine}" }, var.common_tags)
 }

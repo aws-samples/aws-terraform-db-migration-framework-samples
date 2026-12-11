@@ -1,5 +1,9 @@
 version: 0.2
 env:
+  variables:
+    # Pinned tool versions. The SHA256 values come from the official release checksum files.
+    TF_VERSION: "1.17.3"
+    TF_SHA256: "c020da3e2b9e6ab1484119034bfe4233aa2b1669fc10e2455edded020ccd0510"
   parameter-store:
     create_default_dms_roles: /demo/dbdevops/dms/create_default_roles
     create_dms_subnet_group: /demo/dbdevops/dms/create_subnet_group
@@ -21,8 +25,6 @@ env:
     src_db_secret: /demo/dbdevops/source/db/secret_mgr_name
     src_ep_prefix: /demo/dbdevops/source/db/dms_endpoint_prefix
     src_db_engine: /demo/dbdevops/source/db/engine
-    src_db_user: /demo/dbdevops/source/db/username
-    src_db_pwd: /demo/dbdevops/source/db/password
     src_db_name: /demo/dbdevops/source/db/name
     src_db_port: /demo/dbdevops/source/db/port
     src_db_host: /demo/dbdevops/source/db/host
@@ -30,67 +32,23 @@ env:
     src_rds: /demo/dbdevops/source/rds
     create_src_dms_certificate: /demo/dbdevops/source/create_src_dms_certificate
     src_dms_certificate_name: /demo/dbdevops/target/db/dms_certificate_name
-    tgt_db_secret: /demo/dbdevops/target/db/secret_mgr_name
+    tgt_db_secret: /demo/dbdevops/target/db/ssm/master_secret_arn
     tgt_ep_prefix: /demo/dbdevops/target/db/dms_endpoint_prefix
     tgt_db_engine: /demo/dbdevops/target/db/engine
-    tgt_db_user: /demo/dbdevops/target/db/username
-    tgt_db_pwd: /demo/dbdevops/target/db/password
     tgt_db_name: /demo/dbdevops/target/db/dbname
     tgt_db_port: /demo/dbdevops/target/db/port
     tgt_db_host: /demo/dbdevops/target/db/ssm/host
     tgt_ssl_mode: /demo/dbdevops/target/db/ssl_mode
     create_tgt_dms_certificate: /demo/dbdevops/target/db/create_tgt_dms_certificate
     tgt_dms_certificate_name: /demo/dbdevops/target/db/dms_certificate_name
-  exported-variables:
-    - create_default_dms_roles
-    - create_dms_subnet_group
-    - dms_subnet_group_id
-    - dms_subnet_ids
-    - ri_count
-    - ri_prefix
-    - ri_publicly_accessible
-    - ri_availability_zone
-    - ri_instance_class
-    - ri_engine_version
-    - ri_allocated_storage
-    - ri_vpc_security_group_ids
-    - ri_monitoring_sns_topic
-    - ri_cw_logs_retentions
-    - CW_CustomNameSpace
-    - ri_preferred_maintenance_window
-    - oracle_db_version
-    - src_db_secret
-    - src_ep_prefix
-    - src_db_engine
-    - src_db_user
-    - src_db_pwd
-    - src_db_name
-    - src_db_port
-    - src_db_host
-    - src_read_replica
-    - src_rds
-    - create_src_dms_certificate
-    - src_dms_certificate_name
-    - tgt_db_secret
-    - tgt_ep_prefix
-    - tgt_db_engine
-    - tgt_db_user
-    - tgt_db_pwd
-    - tgt_db_name
-    - tgt_db_port
-    - tgt_db_host
-    - tgt_ssl_mode
-    - create_tgt_dms_certificate
-    - tgt_dms_certificate_name
 phases:
   install:
     commands:
-    - apt update
-    - apt -y install curl
-    - curl -fsSL https://apt.releases.hashicorp.com/gpg | apt-key add -
-    - apt-add-repository "deb [arch=$(dpkg --print-architecture)] https://apt.releases.hashicorp.com $(lsb_release -cs) main"
-    - apt update
-    - apt -y install terraform=1.2.9
+      # Terraform: pinned version, HTTPS download, SHA256 verified (terraform_${TF_VERSION}_SHA256SUMS)
+      - curl -fsSL --proto '=https' --tlsv1.2 -o /tmp/terraform.zip "https://releases.hashicorp.com/terraform/${TF_VERSION}/terraform_${TF_VERSION}_linux_amd64.zip"
+      - echo "${TF_SHA256}  /tmp/terraform.zip" | sha256sum -c -
+      - unzip -o -q /tmp/terraform.zip terraform -d /usr/local/bin && rm -f /tmp/terraform.zip
+      - terraform version
   build:
     commands:
       - ls -lart
@@ -118,8 +76,6 @@ phases:
       - "export TF_VAR_src_db_secret=${src_db_secret}"
       - "export TF_VAR_src_ep_prefix=${src_ep_prefix}"
       - "export TF_VAR_src_db_engine=${src_db_engine}"
-      - "export TF_VAR_src_db_user=${src_db_user}"
-      - "export TF_VAR_src_db_pwd=${src_db_pwd}"
       - "export TF_VAR_src_db_name=${src_db_name}"
       - "export TF_VAR_src_db_port=${src_db_port}"
       - "export TF_VAR_src_db_host=${src_db_host}"
@@ -132,8 +88,6 @@ phases:
       - "export TF_VAR_tgt_db_secret=${tgt_db_secret}"
       - "export TF_VAR_tgt_ep_prefix=${tgt_ep_prefix}"
       - "export TF_VAR_tgt_db_engine=${tgt_db_engine}"
-      - "export TF_VAR_tgt_db_user=${tgt_db_user}"
-      - "export TF_VAR_tgt_db_pwd=${tgt_db_pwd}"
       - "export TF_VAR_tgt_db_name=${tgt_db_name}"
       - "export TF_VAR_tgt_db_port=${tgt_db_port}"
       - "export TF_VAR_tgt_db_host=${tgt_db_host}"
@@ -142,8 +96,7 @@ phases:
       - "export TF_VAR_create_tgt_dms_certificate=${create_tgt_dms_certificate}"
       - "export TF_VAR_tgt_dms_certificate_name=${tgt_dms_certificate_name}"
       - "export TF_VAR_tgt_dms_certificate_arn=${tgt_dms_certificate_arn}"
-      - "echo ## TERRAFORM DESTROY : Starting with the Terraform PLAN"
-      - cd dms/Infra
+      - "echo ## TERRAFORM DESTROY : Starting with the Terraform DESTROY"
       - terraform init
       - terraform destroy -lock=false -auto-approve
 artifacts:
