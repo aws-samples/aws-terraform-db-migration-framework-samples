@@ -1,5 +1,6 @@
+# Requires TLS for all client connections
 resource "aws_db_parameter_group" "default" {
-  name   = "rds-pg"
+  name   = "${var.identifier}-pg"
   family = var.family
 
   parameter {

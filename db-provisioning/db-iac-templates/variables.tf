@@ -65,7 +65,7 @@ variable "builder_compute_type" {
 variable "builder_image" {
   description = "Docker Image to be used by codebuild"
   type        = string
-  default     = "aws/codebuild/standard:6.0"
+  default     = "aws/codebuild/standard:7.0"
 }
 
 variable "builder_type" {
@@ -81,7 +81,7 @@ variable "builder_image_pull_credentials_type" {
 }
 
 variable "build_project_source" {
-  description = "aws/codebuild/standard:5.0"
+  description = "aws/codebuild/standard:7.0"
   type        = string
   default     = "CODEPIPELINE"
 }
@@ -94,5 +94,34 @@ variable "buildspecyaml_directory" {
 variable "approve_comment" {
   description = "List of Map containing information about the stages of the CodePipeline"
   type        = string
-  default = "please approve"
+  default     = "please approve"
+}
+
+variable "ssm_parameter_path" {
+  description = "Parameter Store path (without a trailing slash) that holds the project parameters"
+  type        = string
+  default     = "/demo/dbdevops"
+}
+
+variable "setup_kms_key_alias" {
+  description = "Alias name (without the alias/ prefix) of the customer managed KMS key that setup/db-ssm-params creates. It encrypts the SecureString parameters and the database resources."
+  type        = string
+  default     = "aws-encryption-key"
+}
+
+variable "rds_db_identifier" {
+  description = "Identifier of the target RDS DB instance. Must match the /target/identifier parameter."
+  type        = string
+}
+
+variable "target_vpc_id" {
+  description = "ID of the target VPC. Must match the /target/infra/vpc_id parameter. If empty, the pipeline can create the DB security group in any VPC of the account and Region."
+  type        = string
+  default     = ""
+}
+
+variable "secretsmanager_secret_names" {
+  description = "Names of the Secrets Manager secrets that the pipeline reads (for example, the Infracost API key). A name that ends with * is used as a prefix."
+  type        = list(string)
+  default     = []
 }

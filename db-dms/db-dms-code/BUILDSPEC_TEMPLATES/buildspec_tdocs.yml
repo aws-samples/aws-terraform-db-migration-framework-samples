@@ -1,22 +1,24 @@
 version: 0.2
-
+env:
+  variables:
+    # Pinned tool versions. The SHA256 values come from the official release checksum files.
+    TF_VERSION: "1.17.3"
+    TF_SHA256: "c020da3e2b9e6ab1484119034bfe4233aa2b1669fc10e2455edded020ccd0510"
+    TFDOCS_VERSION: "0.25.1"
+    TFDOCS_SHA256: "246f1a3211c9dbbed4c4af82b856dbd40acda78816ac8cdb5203c2869b659c76"
 phases:
   install:
     commands:
-      #Terraform Install
-      - apt update
-      - apt -y install curl
-      - curl -fsSL https://apt.releases.hashicorp.com/gpg | sudo apt-key add -
-      - sudo apt-add-repository "deb [arch=$(dpkg --print-architecture)] https://apt.releases.hashicorp.com focal main"
-      - apt update
-      - apt -y install terraform=1.2.9
-      - apt update
-      - apt -y upgrade
-      - apt install -y golang-go
-      # Install terraform_docs
-      - curl -sSLo ./terraform-docs.tar.gz https://terraform-docs.io/dl/v0.16.0/terraform-docs-v0.16.0-$(uname)-amd64.tar.gz
-      - tar -xzf terraform-docs.tar.gz
-      - chmod +x terraform-docs
+      # Terraform: pinned version, HTTPS download, SHA256 verified (terraform_${TF_VERSION}_SHA256SUMS)
+      - curl -fsSL --proto '=https' --tlsv1.2 -o /tmp/terraform.zip "https://releases.hashicorp.com/terraform/${TF_VERSION}/terraform_${TF_VERSION}_linux_amd64.zip"
+      - echo "${TF_SHA256}  /tmp/terraform.zip" | sha256sum -c -
+      - unzip -o -q /tmp/terraform.zip terraform -d /usr/local/bin && rm -f /tmp/terraform.zip
+      - terraform version
+      # terraform-docs: pinned version, SHA256 verified (terraform-docs-v${TFDOCS_VERSION}.sha256sum)
+      - curl -fsSL --proto '=https' --tlsv1.2 -o /tmp/terraform-docs.tar.gz "https://github.com/terraform-docs/terraform-docs/releases/download/v${TFDOCS_VERSION}/terraform-docs-v${TFDOCS_VERSION}-linux-amd64.tar.gz"
+      - echo "${TFDOCS_SHA256}  /tmp/terraform-docs.tar.gz" | sha256sum -c -
+      - tar -xzf /tmp/terraform-docs.tar.gz -C /usr/local/bin terraform-docs && rm -f /tmp/terraform-docs.tar.gz
+      - terraform-docs version
   build:
     commands:
      - ls -lrt

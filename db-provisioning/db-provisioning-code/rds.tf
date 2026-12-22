@@ -1,55 +1,75 @@
-data "aws_secretsmanager_secret_version" "tgt_secret" {
-  count     = length(var.tgt_db_secret) > 0 ? 1 : 0
-  secret_id = var.tgt_db_secret
+# Customer managed key created by setup/db-ssm-params. It encrypts the DB storage,
+# the Performance Insights data, the master user secret, and the output parameters.
+data "aws_kms_key" "cmk" {
+  key_id = "alias/${var.kms_key_alias}"
 }
 
-locals {
-  tgt_db_user   = length(var.tgt_db_secret) > 0 ? lookup(jsondecode(data.aws_secretsmanager_secret_version.tgt_secret[0].secret_string), "username", var.username) : var.username
-  tgt_db_pwd    = length(var.tgt_db_secret) > 0 ? lookup(jsondecode(data.aws_secretsmanager_secret_version.tgt_secret[0].secret_string), "password", var.password) : var.password
+data "aws_iam_role" "rds_monitoring" {
+  name = var.monitoring_role_name
 }
 
-#tfsec:ignore:aws-rds-enable-performance-insights
-resource "aws_db_instance" "default" {
-  #checkov:skip=CKV_AWS_157: "Ensure that RDS instances have Multi-AZ enabled"
-  #checkov:skip=CKV_AWS_118: "Ensure that enhanced monitoring is enabled for Amazon RDS instances"
-  #checkov:skip=CKV_AWS_226: "Ensure DB instance gets all minor upgrades automatically"
-  allocated_storage               = var.allocated_storage
-  max_allocated_storage           = var.max_allocated_storage
-  engine                          = var.engine
-  engine_version                  = var.engine_version
-  instance_class                  = var.instance_class
-  identifier                      = var.identifier
-  backup_retention_period         = var.backup_retention_period
-  db_subnet_group_name            = aws_db_subnet_group.subnet_group.name
-  storage_encrypted               = true
-  db_name                         = var.db_name
-  username                        = local.tgt_db_user
-  password                        = local.tgt_db_pwd
-#  parameter_group_name            = var.transit == "true" ? aws_db_parameter_group.default.name : var.parameter_group_name
-  skip_final_snapshot             = true
-  port                            = var.port
-  vpc_security_group_ids          = ["${aws_security_group.test-rds.id}"]
-  multi_az                        = var.env == "prod" ? true : false
+# Multi-AZ is set by var.multi_az (default true). The Semgrep rule matches only the literal value "multi_az = true".
+resource "aws_db_instance" "default" { # nosemgrep: terraform.aws.best-practice.aws-rds-multiaz-not-enabled.aws-rds-multiaz-not-enabled
+  allocated_storage       = var.allocated_storage
+  max_allocated_storage   = var.max_allocated_storage
+  engine                  = var.engine
+  engine_version          = var.engine_version
+  instance_class          = var.instance_class
+  identifier              = var.identifier
+  backup_retention_period = var.backup_retention_period
+  db_subnet_group_name    = aws_db_subnet_group.subnet_group.name
+  parameter_group_name    = aws_db_parameter_group.default.name
+  db_name                 = var.db_name
+  port                    = var.port
+  vpc_security_group_ids  = [aws_security_group.test-rds.id]
+  publicly_accessible     = false
+  multi_az                = var.multi_az
+
+  # Encryption at rest with the customer managed key
+  storage_encrypted = true
+  kms_key_id        = data.aws_kms_key.cmk.arn
+
+  # RDS generates the master password and stores it in Secrets Manager. No password is in the code, variables, or state.
+  username                      = var.master_username
+  manage_master_user_password   = true
+  master_user_secret_kms_key_id = data.aws_kms_key.cmk.arn
+
+  # IAM database authentication
+  iam_database_authentication_enabled = true
+
+  # Database Insights (Standard mode) with Performance Insights, encrypted with the customer managed key.
+  # The 7-day retention is included at no additional cost.
+  database_insights_mode                = "standard"
+  performance_insights_enabled          = true
+  performance_insights_kms_key_id       = data.aws_kms_key.cmk.arn
+  performance_insights_retention_period = 7
+
+  # Enhanced Monitoring. The monitoring role is created by setup/db-ssm-params, so the pipeline doesn't create IAM roles.
+  monitoring_interval = var.monitoring_interval
+  monitoring_role_arn = data.aws_iam_role.rds_monitoring.arn
+
   enabled_cloudwatch_logs_exports = ["postgresql", "upgrade"]
+  auto_minor_version_upgrade      = true
+  copy_tags_to_snapshot           = true
+  deletion_protection             = var.deletion_protection
+  skip_final_snapshot             = var.skip_final_snapshot
+  final_snapshot_identifier       = var.skip_final_snapshot ? null : "${var.identifier}-final"
+
   tags = merge(
     local.common_tags,
     {
-      Name = "${var.client}"
+      Name = var.client
     }
   )
-
 }
 
 resource "aws_db_subnet_group" "subnet_group" {
-  name       = "postgres"
+  name       = "${var.identifier}-subnet-group"
   subnet_ids = var.subnet_ids
   tags = merge(
     local.common_tags,
     {
-      Name = "${var.client}"
+      Name = var.client
     }
   )
-
 }
-
-

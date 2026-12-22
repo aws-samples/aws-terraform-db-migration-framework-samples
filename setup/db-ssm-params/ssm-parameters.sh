@@ -2,6 +2,10 @@
 
 # This script is used to update the AWS SSM Paramater Store values.
 # PLEASE DO NOT CHECK-IN THIS SCRIPT WITH SENSITIVE VALUES.
+# Do not store database user names or passwords here. Store them in AWS Secrets Manager
+# and set the secret_mgr_name parameters. RDS manages the target master password.
+# All parameters are stored as SecureString, encrypted with the customer managed KMS key
+# that setup/db-ssm-params creates (alias/aws-encryption-key by default, override with KMS_KEY_ID).
 # Steps to execute this script
 # 1. Update the `ssmparametervalues` variable with SSM paramters in below form
 # {ParameterName} :: {ParameterValue}
@@ -12,8 +16,8 @@
 if [ $# -eq 0 ]
   then
     echo "Input region argument not provided"
-    echo "Using us-east-1 as default region"
-    region="us-east-1"
+    echo "Using us-east-2 as default region"
+    region="us-east-2"
 else
     region=$1
 fi
@@ -30,8 +34,8 @@ ssmparametervalues=(
 '/demo/dbdevops/dms/ri_az :: null'
 '/demo/dbdevops/dms/ri_count :: 2'
 '/demo/dbdevops/dms/ri_cw_logs_retention :: 3'
-'/demo/dbdevops/dms/ri_engine_version :: 3.4.6'
-'/demo/dbdevops/dms/ri_instnace_class :: 	db.c5.large'
+'/demo/dbdevops/dms/ri_engine_version :: 3.6.1'
+'/demo/dbdevops/dms/ri_instnace_class :: dms.t3.large'
 '/demo/dbdevops/dms/ri_maint_window :: sun:22:30-sun:23:30'
 '/demo/dbdevops/dms/ri_multi_az :: false'
 '/demo/dbdevops/dms/ri_prefix :: demo-project-ri'
@@ -45,10 +49,8 @@ ssmparametervalues=(
 '/demo/dbdevops/source/db/engine :: oracle'
 '/demo/dbdevops/source/db/host :: demo.xxxxxx.us-east-1.rds.amazonaws.com'
 '/demo/dbdevops/source/db/name :: demo'
-'/demo/dbdevops/source/db/password :: *****'
 '/demo/dbdevops/source/db/port :: 1521'
 '/demo/dbdevops/source/db/secret_mgr_name :: DemoSecretManager'
-'/demo/dbdevops/source/db/username :: *****'
 '/demo/dbdevops/source/db/version :: 19.0.0.0.ru-20xx-10.rur-20xx-10.r1'
 '/demo/dbdevops/source/dms_certificate_arn :: null'
 '/demo/dbdevops/source/dms_certificate_name :: demo-oracle-dms-certificate'
@@ -65,18 +67,18 @@ ssmparametervalues=(
 '/demo/dbdevops/target/db/dms_certificate_name :: demo-dms-certificate'
 '/demo/dbdevops/target/db/dms_endpoint_prefix :: demo'
 '/demo/dbdevops/target/db/engine :: postgres'
-'/demo/dbdevops/target/db/engine_version :: 14.2'
+'/demo/dbdevops/target/db/engine_version :: 17'
 '/demo/dbdevops/target/db/extra_connection_attributes :: ""'
-'/demo/dbdevops/target/db/family :: postgres14'
+'/demo/dbdevops/target/db/family :: postgres17'
 '/demo/dbdevops/target/db/instace_class :: db.m5.large'
 '/demo/dbdevops/target/db/max_allocated_storage :: 50'
+'/demo/dbdevops/target/db/multi_az :: false'
 '/demo/dbdevops/target/db/name :: demo-test'
-'/demo/dbdevops/target/db/parameter_group_name :: default.postgres14'
-'required_version = ">= 1.0.0"'
+'/demo/dbdevops/target/db/parameter_group_name :: default.postgres17'
 '/demo/dbdevops/target/db/port :: 5432'
 '/demo/dbdevops/target/db/secret_mgr_name :: demo-secret-manager-name'
-'/demo/dbdevops/target/db/sg_ports :: [5432,443]'
-'/demo/dbdevops/target/db/ssl_mode :: require' 
+'/demo/dbdevops/target/db/sg_ports :: [5432]'
+'/demo/dbdevops/target/db/ssl_mode :: require'
 '/demo/dbdevops/target/db/transit :: false'
 '/demo/dbdevops/target/environment :: dev'
 '/demo/dbdevops/target/from_db_port :: 5432'
@@ -88,7 +90,7 @@ ssmparametervalues=(
 '/demo/dbdevops/target/infra/subnet_ids :: ["subnet-xxxxxxx", "subnet-xxxxxxx"]'
 '/demo/dbdevops/target/infra/vpc_id :: vpc-xxxxxxx'
 '/demo/dbdevops/target/project_name :: demo'
-'/demo/dbdevops/target/repo_branch :: "master"'
+'/demo/dbdevops/target/repo_branch :: "main"'
 '/demo/dbdevops/target/repo_name :: "terraform-aws-db-infra-cicd"'
 '/demo/dbdevops/target/to_db_port :: 5432'
 )
@@ -100,12 +102,13 @@ for ssmparameter in "${ssmparametervalues[@]}" ; do
     (( READCOUNTER++ ))
     arr=(${ssmparameter//"::"/ })
     echo "${arr[0]}"
-    echo "${arr[1]}"
     aws ssm put-parameter \
-    --name ${arr[0]} \
-    --value ${arr[1]} \
+    --name "${arr[0]}" \
+    --value "${arr[1]}" \
+    --type SecureString \
+    --key-id "${KMS_KEY_ID:-alias/aws-encryption-key}" \
     --overwrite \
-    --region $region
+    --region "$region"
 
     if [ $? -ne 0 ]
     then

@@ -16,3 +16,8 @@ variable "codepipeline_role_arn" {
   description = "ARN of the codepipeline IAM role"
   type        = string
 }
+variable "noncurrent_version_expiration_days" {
+  description = "Number of days after which noncurrent object versions are deleted"
+  type        = number
+  default     = 90
+}

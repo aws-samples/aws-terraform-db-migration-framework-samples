@@ -46,9 +46,9 @@ variable "ri_instance_class" {
 }
 
 variable "ri_kms_arn" {
-  description = "KMS key ARN that will be used to encrypt the connection"
+  description = "Alias name (without the alias/ prefix) of the KMS key that encrypts the replication instance storage. The default is the customer managed key created by setup/db-ssm-params."
   type        = string
-  default     = "aws/dms"
+  default     = "aws-encryption-key"
 }
 
 variable "ri_preferred_maintenance_window" {
@@ -78,7 +78,7 @@ variable "ri_publicly_accessible" {
 variable "ri_engine_version" {
   description = "Replication engine version"
   type        = string
-  default     = "3.1.3"
+  default     = "3.6.1"
 }
 
 variable "ri_allocated_storage" {
@@ -153,12 +153,14 @@ variable "src_db_user" {
   description = "DMS Source Endpoint User name. Recommended to use srcDBhost_secret"
   type        = string
   default     = ""
+  sensitive   = true
 }
 
 variable "src_db_pwd" {
   description = "DMS Source Endpoint User password. Recommended to use srcDBhost_secret"
   type        = string
   default     = ""
+  sensitive   = true
 }
 
 variable "src_db_name" {
@@ -180,9 +182,9 @@ variable "src_rds" {
 }
 
 variable "src_ssl_mode" {
-  description = "Is the DB connection SSL Enabled ? [none require verify-ca verify-full]"
+  description = "SSL mode of the source endpoint connection [none require verify-ca verify-full]. Use verify-ca with a certificate for Oracle sources."
   type        = string
-  default     = "none"
+  default     = "require"
 }
 
 variable "oracle_db_version" {
@@ -198,9 +200,9 @@ variable "src_extra_connection_attributes" {
 }
 
 variable "src_kms_alias" {
-  description = "KMS key alias that will be used to encrypt the endpoint "
+  description = "Alias name (without the alias/ prefix) of the KMS key that encrypts the endpoint connection information. The default is the customer managed key created by setup/db-ssm-params."
   type        = string
-  default     = "aws/dms"
+  default     = "aws-encryption-key"
 }
 
 variable "create_src_dms_certificate" {
@@ -257,12 +259,14 @@ variable "tgt_db_user" {
   description = "DMS Target Endpoint User names"
   type        = string
   default     = ""
+  sensitive   = true
 }
 
 variable "tgt_db_pwd" {
   description = "DMS Target Endpoint User password"
   type        = string
   default     = ""
+  sensitive   = true
 }
 
 variable "tgt_db_name" {
@@ -272,9 +276,9 @@ variable "tgt_db_name" {
 }
 
 variable "tgt_ssl_mode" {
-  description = "Is the DB connection SSL Enabled ? [none require verify-ca verify-full]"
+  description = "SSL mode of the target endpoint connection [require verify-ca verify-full]. The target DB instance requires TLS."
   type        = string
-  default     = "none"
+  default     = "require"
 }
 
 variable "tgt_extra_connection_attributes" {
@@ -284,9 +288,9 @@ variable "tgt_extra_connection_attributes" {
 }
 
 variable "tgt_kms_alias" {
-  description = "KMS key alias that will be used to encrypt the endpoint "
+  description = "Alias name (without the alias/ prefix) of the KMS key that encrypts the endpoint connection information. The default is the customer managed key created by setup/db-ssm-params."
   type        = string
-  default     = "aws/dms"
+  default     = "aws-encryption-key"
 }
 
 variable "create_tgt_dms_certificate" {

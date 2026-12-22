@@ -1,46 +1,79 @@
 locals {
   account_id = data.aws_caller_identity.current.account_id
+  partition  = data.aws_partition.current.partition
 }
 
 resource "aws_kms_key" "encryption_key" {
-  description             = "This key is used to encrypt bucket objects"
+  description             = "Encrypts the CodePipeline artifacts and CodeBuild output of this project"
   deletion_window_in_days = 10
   policy                  = data.aws_iam_policy_document.kms_key_policy_doc.json
   enable_key_rotation     = true
   tags                    = var.tags
 }
 
+# Key policy. In a key policy, Resource "*" refers only to this KMS key.
 data "aws_iam_policy_document" "kms_key_policy_doc" {
-  #checkov:skip=CKV_AWS_109: "Ensure IAM policies does not allow permissions management / resource exposure without constraints"
-  #checkov:skip=CKV_AWS_111: "Ensure IAM policies does not allow write access without constraints"
+  # Standard default statement: lets IAM policies in this account control access to the key,
+  # including key administration. This prevents the key from becoming unmanageable.
   statement {
-    sid       = "Enable IAM User Permissions"
+    sid       = "EnableIAMPoliciesInThisAccount"
     effect    = "Allow"
     actions   = ["kms:*"]
     resources = ["*"]
 
     principals {
       type        = "AWS"
-      identifiers = ["arn:aws:iam::${local.account_id}:root"]
+      identifiers = ["arn:${local.partition}:iam::${local.account_id}:root"]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "kms:CallerAccount"
+      values   = [local.account_id]
     }
   }
 
-  statement {
-    sid       = "Allow access for Key Administrators"
-    effect    = "Allow"
-    actions   = ["kms:*"]
-    resources = ["${var.codepipeline_role_arn}"]
-
-    principals {
-      type = "AWS"
-      identifiers = [
-        var.codepipeline_role_arn
+  # Optional separate key administrators (no data-plane access).
+  dynamic "statement" {
+    for_each = length(var.key_admin_principal_arns) > 0 ? [1] : []
+    content {
+      sid    = "AllowKeyAdministration"
+      effect = "Allow"
+      actions = [
+        "kms:CancelKeyDeletion",
+        "kms:Create*",
+        "kms:Delete*",
+        "kms:Describe*",
+        "kms:Disable*",
+        "kms:Enable*",
+        "kms:Get*",
+        "kms:List*",
+        "kms:Put*",
+        "kms:Revoke*",
+        "kms:ScheduleKeyDeletion",
+        "kms:TagResource",
+        "kms:UntagResource",
+        "kms:Update*"
       ]
+      resources = ["*"]
+
+      principals {
+        type        = "AWS"
+        identifiers = var.key_admin_principal_arns
+      }
+
+      condition {
+        test     = "StringEquals"
+        variable = "kms:CallerAccount"
+        values   = [local.account_id]
+      }
     }
   }
 
+  # The pipeline role gets only the data-plane actions that CodePipeline, CodeBuild,
+  # and Amazon S3 need to encrypt and decrypt the pipeline artifacts.
   statement {
-    sid    = "Allow use of the key"
+    sid    = "AllowPipelineRoleUseOfTheKey"
     effect = "Allow"
     actions = [
       "kms:Encrypt",
@@ -49,37 +82,17 @@ data "aws_iam_policy_document" "kms_key_policy_doc" {
       "kms:GenerateDataKey*",
       "kms:DescribeKey"
     ]
-    resources = ["${var.codepipeline_role_arn}"]
+    resources = ["*"]
 
     principals {
-      type = "AWS"
-      identifiers = [
-        var.codepipeline_role_arn
-      ]
-    }
-  }
-
-  statement {
-    sid    = "Allow attachment of persistent resources"
-    effect = "Allow"
-    actions = [
-      "kms:CreateGrant",
-      "kms:ListGrants",
-      "kms:RevokeGrant"
-    ]
-    resources = ["${var.codepipeline_role_arn}"]
-
-    principals {
-      type = "AWS"
-      identifiers = [
-        var.codepipeline_role_arn
-      ]
+      type        = "AWS"
+      identifiers = [var.codepipeline_role_arn]
     }
 
     condition {
-      test     = "Bool"
-      variable = "kms:GrantIsForAWSResource"
-      values   = ["true"]
+      test     = "StringEquals"
+      variable = "kms:CallerAccount"
+      values   = [local.account_id]
     }
   }
 }

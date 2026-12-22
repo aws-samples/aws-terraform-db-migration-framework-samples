@@ -1,40 +1,32 @@
 version: 0.2
 env:
   variables:
-    # TODO: replace "v0.10.8" with the latest version of infracost
     CODEBUILD_SRC_DIR: "."
-    INFRACOST_VERSION: "0.10.8"    
+    # Pinned tool versions. The SHA256 values come from the official release checksum files.
+    TF_VERSION: "1.17.3"
+    TF_SHA256: "c020da3e2b9e6ab1484119034bfe4233aa2b1669fc10e2455edded020ccd0510"
+    INFRACOST_VERSION: "0.10.54"
+    INFRACOST_SHA256: "5345f721ec2df7b1ab851a3417906542b2379d01e6fd0f532a4f6d5361be529b"
+  secrets-manager:
+    # Infracost API key, read by CodeBuild from Secrets Manager and masked in the build logs
+    INFRACOST_API_KEY: "tf/infracost/apikey:tf_infracost_apikey"
 phases:
   install:
     commands:
-      #Terraform Install
-      - apt update
-      - apt -y install curl
-      - curl -fsSL https://apt.releases.hashicorp.com/gpg | apt-key add -
-      - apt-add-repository "deb [arch=$(dpkg --print-architecture)] https://apt.releases.hashicorp.com $(lsb_release -cs) main"
-      - apt update
-      - apt -y install terraform=1.3.6
-      
-      # Install Infracost
-      # - "curl -fsSL https://raw.githubusercontent.com/infracost/infracost/master/scripts/install.sh | sh"
-      # - env
-      - wget https://github.com/infracost/infracost/releases/download/v0.10.18/infracost-linux-amd64.tar.gz
-      - tar xzf infracost-linux-amd64.tar.gz -C /tmp
-      - mv /tmp/infracost-linux-amd64 /usr/local/bin/infracost
-
-      # Check th infracost version
-      - "infracost --version"
-      
-      # Enter the terraform directory 
-      - "cd $CODEBUILD_SRC_DIR/db-provisioning/db-provisioning-code"
-      
-      # Run the infracost for resource estimation
-      - apikey=`aws secretsmanager get-secret-value --secret-id="tf/infracost/apikey" --query='SecretString' --output=text --region us-east-1 |jq -r .tf_infracost_apikey`
-      - export INFRACOST_API_KEY=$apikey
-      - "infracost breakdown --path ."
-
-  pre_build:
+      # Terraform: pinned version, HTTPS download, SHA256 verified (terraform_${TF_VERSION}_SHA256SUMS)
+      - curl -fsSL --proto '=https' --tlsv1.2 -o /tmp/terraform.zip "https://releases.hashicorp.com/terraform/${TF_VERSION}/terraform_${TF_VERSION}_linux_amd64.zip"
+      - echo "${TF_SHA256}  /tmp/terraform.zip" | sha256sum -c -
+      - unzip -o -q /tmp/terraform.zip terraform -d /usr/local/bin && rm -f /tmp/terraform.zip
+      - terraform version
+      # Infracost: pinned version, SHA256 verified (infracost-linux-amd64.tar.gz.sha256)
+      - curl -fsSL --proto '=https' --tlsv1.2 -o /tmp/infracost.tar.gz "https://github.com/infracost/infracost/releases/download/v${INFRACOST_VERSION}/infracost-linux-amd64.tar.gz"
+      - echo "${INFRACOST_SHA256}  /tmp/infracost.tar.gz" | sha256sum -c -
+      - tar -xzf /tmp/infracost.tar.gz -C /tmp infracost-linux-amd64 && mv /tmp/infracost-linux-amd64 /usr/local/bin/infracost && rm -f /tmp/infracost.tar.gz
+      - infracost --version
+  build:
     commands:
-     - "infracost breakdown --path . > Infracost_report.xml"
+      - "cd ${CODEBUILD_SRC_DIR}/db-provisioning/db-provisioning-code"
+      - "infracost breakdown --path . > Infracost_report.xml"
+      - "cat Infracost_report.xml"
      
 

@@ -21,7 +21,7 @@ variable "db_name" {
 
 #Variable for sg
 variable "sg_ports" {
-  type   = list(any)
+  type = list(any)
 }
 
 variable "cidr_blocks" {
@@ -49,7 +49,7 @@ variable "project_code" {
 }
 
 variable "protocol" {
-  type = string
+  type    = string
   default = "TCP"
 }
 
@@ -63,24 +63,34 @@ variable "parameter_group_name" {
   type = string
 }
 
-variable "tgt_db_secret" {
-  description = "Secret name for the Source DB"
+variable "master_username" {
+  description = "Master user name of the DB instance. RDS generates the password and stores it in Secrets Manager."
   type        = string
-  default     = ""
+  default     = "dbadmin"
 }
 
-#password
-variable "password" {
-  type = string
-  default = ""
-  #  sensitive = true
+variable "kms_key_alias" {
+  description = "Alias name (without the alias/ prefix) of the customer managed KMS key created by setup/db-ssm-params"
+  type        = string
+  default     = "aws-encryption-key"
 }
 
-#Username
-variable "username" {
-  type = string
-  default = ""
-  #  sensitive = true
+variable "ssm_prefix" {
+  description = "Parameter Store path prefix of the project parameters"
+  type        = string
+  default     = "/demo/dbdevops"
+}
+
+variable "deletion_protection" {
+  description = "Whether deletion protection is turned on for the DB instance. Set to false before you delete the instance."
+  type        = bool
+  default     = true
+}
+
+variable "skip_final_snapshot" {
+  description = "Whether to skip the final DB snapshot when the instance is deleted"
+  type        = bool
+  default     = true
 }
 
 #RDS_Name
@@ -115,4 +125,22 @@ variable "backup_retention_period" {
 }
 variable "transit" {
   type = string
+}
+
+variable "multi_az" {
+  description = "Whether the DB instance is Multi-AZ. Set to false only for dev and test environments."
+  type        = bool
+  default     = true
+}
+
+variable "monitoring_interval" {
+  description = "Enhanced Monitoring interval in seconds (1, 5, 10, 15, 30, or 60)"
+  type        = number
+  default     = 60
+}
+
+variable "monitoring_role_name" {
+  description = "Name of the Enhanced Monitoring IAM role created by setup/db-ssm-params"
+  type        = string
+  default     = "dbdevops-rds-monitoring-role"
 }

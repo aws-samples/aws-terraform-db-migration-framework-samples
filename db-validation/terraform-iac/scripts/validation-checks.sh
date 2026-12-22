@@ -10,7 +10,7 @@ Regex_Subnet='^subnet-'
 check_account() {
     # Validate Account number by verifying assumed IAM role
     echo $2
-    accountid=`aws ssm get-parameter --name "/demo/dbdevops/target/infra/aws_account_id"   --output text --query Parameter.Value --output text --query Parameter.Value --region $region`
+    accountid=`aws ssm get-parameter --name "/demo/dbdevops/target/infra/aws_account_id" --with-decryption --output text --query Parameter.Value --region $region`
     [[ $accountid =~ $Regex_Acct ]]
     if [ $? -eq 0 ]; then
         currrent_accountid=`aws sts get-caller-identity --query "Account" --region $region | xargs` 
@@ -28,8 +28,8 @@ check_account() {
 
 check_infra() {
     # Validate vpc exist or not
-    vpcid=`aws ssm get-parameter --name "/demo/dbdevops/target/infra/vpc_id" --region $region --output text --query Parameter.Value`
-    subnet_ids=`aws ssm get-parameter --name "/demo/dbdevops/target/infra/subnet_ids" --region $region --output text --query Parameter.Value`
+    vpcid=`aws ssm get-parameter --name "/demo/dbdevops/target/infra/vpc_id" --with-decryption --region $region --output text --query Parameter.Value`
+    subnet_ids=`aws ssm get-parameter --name "/demo/dbdevops/target/infra/subnet_ids" --with-decryption --region $region --output text --query Parameter.Value`
     [[ $vpcid =~ $Regex_Vpc ]]
     if [ $? -eq 0 ]; then
         aws ec2 describe-vpcs --vpc-ids "$vpcid" --region $region 
@@ -74,7 +74,7 @@ check_infra() {
 
 check_security_groups() {
     # Validate security group exist or not
-    securitygroup=`aws ssm get-parameter --name "/demo/dbdevops/target/infra/sg_id" --region $region --output text --query Parameter.Value`
+    securitygroup=`aws ssm get-parameter --name "/demo/dbdevops/target/infra/sg_id" --with-decryption --region $region --output text --query Parameter.Value`
     [[ $securitygroup =~ $Regex_Sg ]]
     if [ $? -eq 0 ]; then
         aws ec2 describe-security-groups --group-ids "$securitygroup"  --region $region  
@@ -95,8 +95,8 @@ check_source_db_reachable() {
     echo "Source DB reachable succesfully"
     parameterusername=`aws secretsmanager get-secret-value --secret-id $source_secret_mgr  --query SecretString  --output text --region $region| jq -r .username`
     parameterpassword=`aws secretsmanager get-secret-value --secret-id $source_secret_mgr  --query SecretString  --output text --region $region| jq -r .password`
-    parameterip=`aws ssm get-parameter --name "/demo/dbdevops/source/db/host" --region $region --output text --query Parameter.Value`
-    parameterport=`aws ssm get-parameter --name "/demo/dbdevops/source/db/port" --region $region --output text --query Parameter.Value`
+    parameterip=`aws ssm get-parameter --name "/demo/dbdevops/source/db/host" --with-decryption --region $region --output text --query Parameter.Value`
+    parameterport=`aws ssm get-parameter --name "/demo/dbdevops/source/db/port" --with-decryption --region $region --output text --query Parameter.Value`
     # connectionop=`nc -w 2 -nzv $sourceip $sourceport 2>&1`   
     # echo "Connection Output of nc: $connectionop"
 
@@ -116,8 +116,8 @@ check_ssm_params() {
     echo "Validating SSM Parameter Store parameters..."
     parameterusername=`aws secretsmanager get-secret-value --secret-id $source_secret_mgr  --query SecretString  --output text --region $region| jq -r .username`
     parameterpassword=`aws secretsmanager get-secret-value --secret-id $source_secret_mgr  --query SecretString  --output text --region $region| jq -r .password`
-    parameterip=`aws ssm get-parameter --name "/demo/dbdevops/source/db/host" --region $region --output text --query Parameter.Value`
-    parameterport=`aws ssm get-parameter --name "/demo/dbdevops/source/db/port" --region $region --output text --query Parameter.Value`
+    parameterip=`aws ssm get-parameter --name "/demo/dbdevops/source/db/host" --with-decryption --region $region --output text --query Parameter.Value`
+    parameterport=`aws ssm get-parameter --name "/demo/dbdevops/source/db/port" --with-decryption --region $region --output text --query Parameter.Value`
 }
 
 if [[ -z $1 ]];
